@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Welcome Perro - Frühstück Flashcards</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Arial", "Helvetica", sans-serif;
+    color: #2b1606;
+    min-height: 100vh;
+    overflow-x: hidden;
+    background:
+      radial-gradient(circle at 20% 15%, rgba(255,255,255,.35) 0 4%, transparent 5%),
+      radial-gradient(circle at 80% 25%, rgba(255,255,255,.25) 0 3%, transparent 4%),
+      linear-gradient(135deg, #7b1f12, #c55a11 42%, #f2b441 100%);
+  }
+  body::before {
+    content: "🌭 🌭 🌭 🌭 🌭 🌭 🌭 🌭 🌭 🌭 🌭 🌭 🌭 🌭 🌭 🌭";
+    position: fixed;
+    inset: 0;
+    font-size: 54px;
+    line-height: 1.7;
+    opacity: .18;
+    transform: rotate(-15deg) scale(1.15);
+    z-index: -1;
+    word-spacing: 25px;
+  }
+  .screen { display: none; min-height: 100vh; padding: 28px; }
+  .active { display: flex; }
+  #cover {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .cover-card, .game-card, .lyrics-panel {
+    background: rgba(255, 242, 194, .92);
+    border: 4px solid rgba(69, 26, 3, .9);
+    border-radius: 28px;
+    box-shadow: 0 16px 45px rgba(0,0,0,.35);
+  }
+  .cover-card {
+    width: min(760px, 94vw);
+    padding: 48px 28px;
+  }
+  h1 {
+    font-size: clamp(42px, 9vw, 88px);
+    margin: 0 0 12px;
+    text-transform: lowercase;
+    letter-spacing: 1px;
+  }
+  .subtitle { font-size: 24px; margin-bottom: 30px; font-weight: 700; }
+  button {
+    cursor: pointer;
+    border: none;
+    border-radius: 16px;
+    padding: 16px 26px;
+    font-size: 20px;
+    font-weight: 800;
+    background: #3b1d0b;
+    color: #fff7d6;
+    box-shadow: 0 6px 0 #120702;
+    transition: .12s;
+  }
+  button:hover { transform: translateY(-2px); }
+  button:active { transform: translateY(4px); box-shadow: 0 2px 0 #120702; }
+  #game {
+    gap: 22px;
+    align-items: stretch;
+    justify-content: center;
+  }
+  .game-card {
+    width: min(620px, 100%);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+  }
+  .lyrics-panel {
+    width: min(500px, 100%);
+    padding: 20px;
+    max-height: calc(100vh - 56px);
+    overflow-y: auto;
+  }
+  .topbar {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap: 10px;
+    font-weight: 800;
+    margin-bottom: 20px;
+  }
+  .progress-wrap {
+    height: 16px;
+    background: rgba(59,29,11,.25);
+    border-radius: 99px;
+    overflow: hidden;
+    margin-bottom: 22px;
+  }
+  .progress { height: 100%; width: 0%; background: #3b1d0b; transition: .25s; }
+  .flashcard {
+    flex: 1;
+    min-height: 230px;
+    background: #fff7dc;
+    border: 4px dashed #7b1f12;
+    border-radius: 24px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    margin-bottom: 22px;
+    padding: 18px;
+  }
+  .hanzi { font-size: clamp(52px, 10vw, 96px); font-weight: 900; line-height: 1; }
+  .pinyin { font-size: clamp(20px, 4vw, 34px); margin-top: 14px; color: #7b1f12; font-weight: 800; }
+  .options {
+    display:grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .option {
+    background: #fff0b8;
+    color:#2b1606;
+    border: 3px solid #3b1d0b;
+    box-shadow: 0 5px 0 #3b1d0b;
+    min-height: 68px;
+  }
+  .option.correct { background:#bff0b5; border-color:#157a22; }
+  .option.wrong { background:#ffb0a7; border-color:#a31212; }
+  .feedback {
+    min-height: 38px;
+    margin: 16px 0 8px;
+    font-size: 20px;
+    font-weight: 900;
+    text-align:center;
+  }
+  .controls {
+    display:flex;
+    gap: 12px;
+    justify-content:center;
+    flex-wrap: wrap;
+  }
+  .small {
+    font-size: 16px;
+    padding: 10px 16px;
+    border-radius: 12px;
+  }
+  audio { width: 100%; margin-top: 18px; }
+  .lyrics-panel h2 {
+    text-align:center;
+    font-size: 30px;
+    margin: 0 0 16px;
+  }
+  .line {
+    padding: 8px 10px;
+    margin: 6px 0;
+    border-radius: 12px;
+    background: rgba(255,255,255,.45);
+  }
+  .line .zh { font-size: 22px; font-weight: 900; }
+  .line .py { font-size: 15px; color:#7b1f12; font-weight: 700; margin-top: 2px; }
+  .section-title {
+    margin: 16px 0 8px;
+    font-size: 20px;
+    font-weight: 900;
+    border-bottom: 3px solid #3b1d0b;
+    padding-bottom: 4px;
+  }
+  #result {
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+  }
+  .score {
+    font-size: clamp(48px, 9vw, 90px);
+    font-weight: 900;
+    margin: 15px 0;
+  }
+  @media (max-width: 980px) {
+    #game { flex-direction: column; }
+    .lyrics-panel { max-height: none; }
+  }
+</style>
+</head>
+<body>
+
+<section id="cover" class="screen active">
+  <div class="cover-card">
+    <h1>welcome perro</h1>
+    <div class="subtitle">Frühstücks-Chinesisch · Flashcard Spiel</div>
+    <button id="startBtn">Spiel starten</button>
+    <audio id="music" src="1.mp3" controls preload="auto"></audio>
+    <p style="font-weight:700;margin-top:14px;">Die Musikdatei <b>1.mp3</b> bitte in denselben Ordner legen.</p>
+  </div>
+</section>
+
+<section id="game" class="screen">
+  <div class="game-card">
+    <div class="topbar">
+      <div id="counter">Karte 1 / 1</div>
+      <div id="scoreBox">Punkte: 0</div>
+    </div>
+    <div class="progress-wrap"><div id="progress" class="progress"></div></div>
+    <div class="flashcard">
+      <div id="hanzi" class="hanzi">早餐</div>
+      <div id="pinyin" class="pinyin">zǎocān</div>
+    </div>
+    <div id="options" class="options"></div>
+    <div id="feedback" class="feedback"></div>
+    <div class="controls">
+      <button id="nextBtn" class="small" style="display:none;">Nächste Karte</button>
+      <button id="restartBtn" class="small">Neu starten</button>
+    </div>
+  </div>
+
+  <aside class="lyrics-panel">
+    <h2>🎸 Liedtext</h2>
+
+    <div class="section-title">Verse 1</div>
+    <div class="line"><div class="zh">今天早上肚子餓</div><div class="py">Jīntiān zǎoshang dùzi è</div></div>
+    <div class="line"><div class="zh">還沒吃飯怎麼過</div><div class="py">Hái méi chīfàn zěnme guò</div></div>
+    <div class="line"><div class="zh">你想吃什麼快點說</div><div class="py">Nǐ xiǎng chī shénme kuài diǎn shuō</div></div>
+    <div class="line"><div class="zh">包子豆漿還不錯</div><div class="py">Bāozi dòujiāng hái búcuò</div></div>
+
+    <div class="section-title">Pre-Chorus</div>
+    <div class="line"><div class="zh">你吃過油條嗎？</div><div class="py">Nǐ chī guò yóutiáo ma?</div></div>
+    <div class="line"><div class="zh">我吃過！</div><div class="py">Wǒ chī guò!</div></div>
+    <div class="line"><div class="zh">你喝過豆漿嗎？</div><div class="py">Nǐ hē guò dòujiāng ma?</div></div>
+    <div class="line"><div class="zh">我喝過！</div><div class="py">Wǒ hē guò!</div></div>
+    <div class="line"><div class="zh">你去過早餐店嗎？</div><div class="py">Nǐ qù guò zǎocāndiàn ma?</div></div>
+    <div class="line"><div class="zh">當然去過！</div><div class="py">Dāngrán qù guò!</div></div>
+
+    <div class="section-title">Chorus</div>
+    <div class="line"><div class="zh">一起吃早飯吧！</div><div class="py">Yìqǐ chī zǎofàn ba!</div></div>
+    <div class="line"><div class="zh">要不要一起去吃飯呀？</div><div class="py">Yào bú yào yìqǐ qù chīfàn ya?</div></div>
+    <div class="line"><div class="zh">蛋餅奶茶香香香～</div><div class="py">Dànbǐng nǎichá xiāng xiāng xiāng~</div></div>
+    <div class="line"><div class="zh">包子豆漿棒棒棒～</div><div class="py">Bāozi dòujiāng bàng bàng bàng~</div></div>
+    <div class="line"><div class="zh">我要麵包還要牛奶～</div><div class="py">Wǒ yào miànbāo hái yào niúnǎi~</div></div>
+
+    <div class="section-title">Verse 2</div>
+    <div class="line"><div class="zh">昨天吃過蛋餅了</div><div class="py">Zuótiān chī guò dànbǐng le</div></div>
+    <div class="line"><div class="zh">今天想吃別的呢</div><div class="py">Jīntiān xiǎng chī biéde ne</div></div>
+    <div class="line"><div class="zh">火腿麵包加果汁</div><div class="py">Huǒtuǐ miànbāo jiā guǒzhī</div></div>
+    <div class="line"><div class="zh">牛奶一起有點怪</div><div class="py">Niúnǎi yìqǐ yǒudiǎn guài</div></div>
+
+    <div class="section-title">Bridge</div>
+    <div class="line"><div class="zh">我要一個包子</div><div class="py">Wǒ yào yí ge bāozi</div></div>
+    <div class="line"><div class="zh">還要一杯豆漿</div><div class="py">Hái yào yì bēi dòujiāng</div></div>
+    <div class="line"><div class="zh">我要一份蛋餅</div><div class="py">Wǒ yào yí fèn dànbǐng</div></div>
+    <div class="line"><div class="zh">還要一杯奶茶</div><div class="py">Hái yào yì bēi nǎichá</div></div>
+    <div class="line"><div class="zh">多少錢？</div><div class="py">Duōshǎo qián?</div></div>
+    <div class="line"><div class="zh">老闆說：便宜啦！</div><div class="py">Lǎobǎn shuō: Piányi la!</div></div>
+
+    <div class="section-title">Final Chorus</div>
+    <div class="line"><div class="zh">你跟我跟大家一起呀！</div><div class="py">Nǐ gēn wǒ gēn dàjiā yìqǐ ya!</div></div>
+    <div class="line"><div class="zh">我要早餐還要朋友～</div><div class="py">Wǒ yào zǎocān hái yào péngyǒu~</div></div>
+    <div class="line"><div class="zh">一起吃早飯吧！</div><div class="py">Yìqǐ chī zǎofàn ba!</div></div>
+  </aside>
+</section>
+
+<section id="result" class="screen">
+  <div class="cover-card">
+    <h1>Fertig!</h1>
+    <div id="finalScore" class="score">100%</div>
+    <div id="finalMsg" class="subtitle">Sehr gut!</div>
+    <button onclick="restartGame()">Nochmal spielen</button>
+  </div>
+</section>
+
+<script>
+const vocab = [
+  {zh:"吃", py:"chī", de:"essen"},
+  {zh:"喝", py:"hē", de:"trinken"},
+  {zh:"去", py:"qù", de:"gehen"},
+  {zh:"想", py:"xiǎng", de:"möchten / wollen"},
+  {zh:"說", py:"shuō", de:"sagen"},
+  {zh:"跟", py:"gēn", de:"mit / und"},
+  {zh:"要", py:"yào", de:"wollen"},
+  {zh:"過", py:"guò", de:"schon einmal gemacht"},
+  {zh:"蛋餅", py:"dànbǐng", de:"Eierpfannkuchen"},
+  {zh:"奶茶", py:"nǎichá", de:"Milchtee"},
+  {zh:"包子", py:"bāozi", de:"gedämpfte Teigtasche"},
+  {zh:"豆漿", py:"dòujiāng", de:"Sojamilch"},
+  {zh:"油條", py:"yóutiáo", de:"frittierter Teigstab"},
+  {zh:"麵包", py:"miànbāo", de:"Brot"},
+  {zh:"火腿", py:"huǒtuǐ", de:"Schinken"},
+  {zh:"牛奶", py:"niúnǎi", de:"Milch"},
+  {zh:"果汁", py:"guǒzhī", de:"Saft"},
+  {zh:"早餐", py:"zǎocān", de:"Frühstück"},
+  {zh:"早飯", py:"zǎofàn", de:"Frühstück"},
+  {zh:"我", py:"wǒ", de:"ich"},
+  {zh:"你", py:"nǐ", de:"du"},
+  {zh:"大家", py:"dàjiā", de:"alle / jeder"},
+  {zh:"朋友", py:"péngyǒu", de:"Freund"},
+  {zh:"老闆", py:"lǎobǎn", de:"Chef / Ladenbesitzer"},
+  {zh:"今天", py:"jīntiān", de:"heute"},
+  {zh:"昨天", py:"zuótiān", de:"gestern"},
+  {zh:"早上", py:"zǎoshang", de:"Morgen"},
+  {zh:"餓", py:"è", de:"hungrig"},
+  {zh:"香", py:"xiāng", de:"duftend / lecker"},
+  {zh:"棒", py:"bàng", de:"super"},
+  {zh:"怪", py:"guài", de:"seltsam"},
+  {zh:"便宜", py:"piányi", de:"billig / günstig"},
+  {zh:"一起", py:"yìqǐ", de:"zusammen"},
+  {zh:"還要", py:"hái yào", de:"außerdem wollen"},
+  {zh:"別的", py:"biéde", de:"etwas anderes"},
+  {zh:"當然", py:"dāngrán", de:"natürlich"},
+  {zh:"多少錢", py:"duōshǎo qián", de:"wie viel kostet es?"},
+  {zh:"吧", py:"ba", de:"Partikel für Vorschläge"},
+  {zh:"了", py:"le", de:"Partikel für Änderung / Abschluss"},
+  {zh:"呢", py:"ne", de:"Satzpartikel"}
+];
+
+let deck = [];
+let index = 0;
+let score = 0;
+let answered = false;
+
+const cover = document.getElementById("cover");
+const game = document.getElementById("game");
+const result = document.getElementById("result");
+const music = document.getElementById("music");
+const hanzi = document.getElementById("hanzi");
+const pinyin = document.getElementById("pinyin");
+const options = document.getElementById("options");
+const feedback = document.getElementById("feedback");
+const counter = document.getElementById("counter");
+const scoreBox = document.getElementById("scoreBox");
+const progress = document.getElementById("progress");
+const nextBtn = document.getElementById("nextBtn");
+
+function shuffle(arr) {
+  return [...arr].sort(() => Math.random() - 0.5);
+}
+
+function startGame() {
+  deck = shuffle(vocab);
+  index = 0;
+  score = 0;
+  cover.classList.remove("active");
+  result.classList.remove("active");
+  game.classList.add("active");
+  music.play().catch(() => {});
+  renderCard();
+}
+
+function renderCard() {
+  answered = false;
+  nextBtn.style.display = "none";
+  feedback.textContent = "";
+  const card = deck[index];
+  hanzi.textContent = card.zh;
+  pinyin.textContent = card.py;
+  counter.textContent = `Karte ${index + 1} / ${deck.length}`;
+  scoreBox.textContent = `Punkte: ${score}`;
+  progress.style.width = `${(index / deck.length) * 100}%`;
+
+  let wrongs = shuffle(vocab.filter(v => v.de !== card.de)).slice(0, 3);
+  let choices = shuffle([card, ...wrongs]);
+  options.innerHTML = "";
+  choices.forEach(choice => {
+    const btn = document.createElement("button");
+    btn.className = "option";
+    btn.textContent = choice.de;
+    btn.onclick = () => chooseAnswer(btn, choice, card);
+    options.appendChild(btn);
+  });
+}
+
+function chooseAnswer(btn, choice, card) {
+  if (answered) return;
+  answered = true;
+  const allBtns = [...document.querySelectorAll(".option")];
+  if (choice.de === card.de) {
+    btn.classList.add("correct");
+    score++;
+    feedback.textContent = "Richtig! ✅";
+  } else {
+    btn.classList.add("wrong");
+    const correctBtn = allBtns.find(b => b.textContent === card.de);
+    if (correctBtn) correctBtn.classList.add("correct");
+    feedback.textContent = `Falsch. Richtige Antwort: ${card.de}`;
+  }
+  scoreBox.textContent = `Punkte: ${score}`;
+  nextBtn.style.display = "inline-block";
+}
+
+function nextCard() {
+  index++;
+  if (index >= deck.length) {
+    showResult();
+  } else {
+    renderCard();
+  }
+}
+
+function showResult() {
+  game.classList.remove("active");
+  result.classList.add("active");
+  progress.style.width = "100%";
+  const percent = Math.round((score / deck.length) * 100);
+  document.getElementById("finalScore").textContent = `${percent}%`;
+  document.getElementById("finalMsg").textContent =
+    percent >= 90 ? "Ausgezeichnet! Frühstücksmeister!" :
+    percent >= 70 ? "Gut gemacht! Noch einmal und du wirst stärker!" :
+    "Nochmal spielen! Du schaffst das!";
+}
+
+function restartGame() {
+  startGame();
+}
+
+document.getElementById("startBtn").onclick = startGame;
+document.getElementById("restartBtn").onclick = restartGame;
+nextBtn.onclick = nextCard;
+</script>
+</body>
+</html>
